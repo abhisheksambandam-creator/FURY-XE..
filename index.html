@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FURY-XE Luxury Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<style>
+/* RESET & FONT */
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Poppins',sans-serif;}
+body{background:#0a0a0a;color:#fff;overflow-x:hidden;scroll-behavior:smooth;}
+header{position:fixed;top:0;width:100%;display:flex;justify-content:space-between;align-items:center;padding:20px 50px;background:#0a0a0a;z-index:1000;border-bottom:1px solid #222;}
+header h1{color:#d4af37;font-size:28px;}
+header nav{display:flex;gap:25px;align-items:center;}
+header nav a{color:#fff;text-decoration:none;font-weight:600;cursor:pointer;}
+header nav a:hover{color:#d4af37;}
+.hero{height:90vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:linear-gradient(135deg,#111,#1a1a1a);position:relative;}
+.hero h2{font-size:52px;}
+.hero p{color:#aaa;margin:20px 0;font-size:20px;}
+.btn{padding:12px 30px;background:#d4af37;border:none;cursor:pointer;border-radius:25px;transition:.3s;font-weight:600;}
+.btn:hover{background:#b8912c;transform:scale(1.05);}
+.products{padding:160px 50px;text-align:center;}
+.products h2{margin-bottom:50px;font-size:38px;letter-spacing:1px;}
+.grid{display:flex;flex-wrap:wrap;gap:35px;justify-content:center;}
+.card{background:#111;padding:25px;border-radius:20px;width:280px;transition:.4s;opacity:0;transform:translateY(60px);cursor:pointer;}
+.card.show{opacity:1;transform:translateY(0);}
+.card:hover{transform:scale(1.05);box-shadow:0 0 40px rgba(212,175,55,0.4);}
+.card img{width:100%;height:200px;object-fit:cover;border-radius:15px;}
+.card h3{margin:18px 0 10px;font-size:24px;}
+.card p{font-size:18px;color:#d4af37;margin-bottom:12px;}
+footer{text-align:center;padding:50px;color:#888;font-size:15px;border-top:1px solid #222;}
+.modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);justify-content:center;align-items:center;z-index:2000;}
+.modal.active{display:flex;}
+.modal-content{background:#111;padding:40px;border-radius:20px;width:350px;text-align:center;position:relative;}
+.modal-content h2{margin-bottom:20px;}
+.modal-content input{margin:10px 0;padding:12px;width:100%;border-radius:10px;border:none;font-size:16px;}
+.modal-content .btn{width:100%;}
+.close{position:absolute;top:10px;right:15px;font-size:22px;cursor:pointer;color:#d4af37;}
+.dashboard{display:none;padding:100px 50px;}
+.dashboard.active{display:block;}
+.dashboard h2{font-size:32px;margin-bottom:30px;}
+.product-list{margin-bottom:30px;}
+.product-item{display:flex;justify-content:space-between;background:#111;padding:15px;border-radius:15px;margin-bottom:10px;}
+.product-item button{padding:5px 10px;border:none;border-radius:10px;background:#d4af37;color:#000;font-weight:600;cursor:pointer;}
+</style>
+</head>
+<body>
+
+<header>
+<h1>FURY-XE</h1>
+<nav>
+<a onclick="scrollToSection('products')">Collection</a>
+<a onclick="showModal()">Login</a>
+<div>Cart: <span id="count">0</span></div>
+</nav>
+</header>
+
+<section class="hero" id="hero">
+<h2>Sign. Create. Inspire.</h2>
+<p>Premium pens for the moments that matter</p>
+<button class="btn" onclick="scrollToSection('products')">Shop Now</button>
+</section>
+
+<section class="products" id="products">
+<h2>Our Collection</h2>
+<div class="grid" id="productGrid"></div>
+<br>
+<button class="btn" onclick="checkout()">Checkout</button>
+</section>
+
+<section class="dashboard" id="dashboard">
+<h2>Staff Dashboard</h2>
+<div class="product-list" id="dashboardProducts"></div>
+<input type="text" id="newProductName" placeholder="Product Name">
+<input type="text" id="newProductPrice" placeholder="Price">
+<input type="text" id="newProductImg" placeholder="Image URL">
+<button class="btn" onclick="addProduct()">Add Product</button>
+</section>
+
+<footer>© 2026 Fury-XE | Crafted for Luxury</footer>
+
+<!-- LOGIN MODAL -->
+<div class="modal" id="loginModal">
+<div class="modal-content">
+<span class="close" onclick="hideModal()">&times;</span>
+<h2>Login</h2>
+<input type="text" id="username" placeholder="Username">
+<input type="password" id="password" placeholder="Password">
+<button class="btn" onclick="login()">Login</button>
+</div>
+</div>
+
+<script>
+// INITIAL PRODUCTS
+let products = JSON.parse(localStorage.getItem('products')) || [
+{ name:"Fury Elite", price:999, img:"https://images.unsplash.com/photo-1583485088034-697b5bc54ccd"},
+{ name:"Carbon Series", price:1499, img:"https://images.unsplash.com/photo-1580910051074-3eb694886505"},
+{ name:"Gold Signature", price:2499, img:"https://images.unsplash.com/photo-1594623930572-300a3011d9ae"}
+];
+
+// CART PERSISTENCE
+let cart = JSON.parse(localStorage.getItem('cart')) || [];
+document.getElementById('count').innerText = cart.length;
+
+// RENDER PRODUCTS
+function renderProducts(){
+const grid=document.getElementById('productGrid');
+grid.innerHTML='';
+products.forEach((p,i)=>{
+grid.innerHTML+=`<div class="card">
+<img src="${p.img}" alt="${p.name}">
+<h3>${p.name}</h3>
+<p>₹${p.price}</p>
+<button class="btn" onclick="addToCart(${p.price})">Add to Cart</button>
+</div>`;
+});
+renderDashboard();
+}
+renderProducts();
+
+// ADD TO CART
+function addToCart(price){
+cart.push(price);
+document.getElementById('count').innerText=cart.length;
+localStorage.setItem('cart',JSON.stringify(cart));
+}
+
+// CHECKOUT
+function checkout(){
+if(cart.length===0){ alert('Cart empty!'); return; }
+let total=cart.reduce((a,b)=>a+b,0);
+var options={key:"YOUR_RAZORPAY_KEY",amount:total*100,currency:"INR",name:"Fury-XE",
+handler:function(){alert("Payment Successful!");cart=[];localStorage.removeItem('cart');document.getElementById('count').innerText=0;}};
+var rzp=new Razorpay(options);rzp.open();
+}
+
+// SCROLL & ANIMATION
+function scrollToSection(id){document.getElementById(id).scrollIntoView({behavior:'smooth'});}
+const cards=document.querySelectorAll('.card');
+window.addEventListener('scroll',()=>{
+document.querySelectorAll('.card').forEach(card=>{
+if(card.getBoundingClientRect().top < window.innerHeight-50){card.classList.add('show');}
+});
+});
+
+// LOGIN MODAL
+function showModal(){document.getElementById('loginModal').classList.add('active');}
+function hideModal(){document.getElementById('loginModal').classList.remove('active');}
+
+// LOGIN FUNCTION
+function login(){
+const user=document.getElementById('username').value;
+const pass=document.getElementById('password').value;
+if(user==='staff' && pass==='staff123'){
+alert('Staff login successful!');
+hideModal();
+document.getElementById('dashboard').classList.add('active');
+scrollToSection('dashboard');
+}else if(user==='user' && pass==='user123'){
+alert('User login successful!');
+hideModal();
+}else{
+alert('Invalid credentials');
+}
+}
+
+// DASHBOARD FUNCTIONS
+function renderDashboard(){
+const dash=document.getElementById('dashboardProducts');
+dash.innerHTML='';
+products.forEach((p,i)=>{
+dash.innerHTML+=`<div class="product-item">
+<span>${p.name} - ₹${p.price}</span>
+<button onclick="removeProduct(${i})">Remove</button>
+</div>`;
+});
+}
+
+function addProduct(){
+const name=document.getElementById('newProductName').value;
+const price=parseInt(document.getElementById('newProductPrice').value);
+const img=document.getElementById('newProductImg').value;
+if(!name || !price || !img){alert('Fill all fields'); return;}
+products.push({name,price,img});
+localStorage.setItem('products',JSON.stringify(products));
+renderProducts();
+document.getElementById('newProductName').value='';
+document.getElementById('newProductPrice').value='';
+document.getElementById('newProductImg').value='';
+}
+
+function removeProduct(index){
+products.splice(index,1);
+localStorage.setItem('products',JSON.stringify(products));
+renderProducts();
+}
+</script>
+
+</body>
+</html>
